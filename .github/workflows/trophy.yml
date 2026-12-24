@@ -50,7 +50,7 @@ jobs:
                   restrictedContributionsCount
                   totalPullRequestReviewContributions
                 }
-                repositories(first: 100, ownerAffiliations: OWNER, isFork: false) {
+                repositories(first: 100, ownerAffiliations: OWNER, isFork: false, privacy: PUBLIC) {
                   totalCount
                   nodes {
                     createdAt
@@ -80,6 +80,7 @@ jobs:
 
           const user = json.data.user;
           user.organizations = { totalCount: 0 };
+          user.repositories.nodes = (user.repositories.nodes || []).filter((n: any) => n !== null);
 
           const userInfo = UserInfo.fromCombined(user);
           console.log("UserInfo stats:", {
