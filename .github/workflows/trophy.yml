@@ -2,7 +2,7 @@ name: Generate trophy card
 
 on:
   schedule:
-    - cron: "* */12 * * *"
+    - cron: "0 */12 * * *"
 
   workflow_dispatch:
 
@@ -24,7 +24,7 @@ jobs:
           username: ${{ github.repository_owner }}
           file: dist/trophy.svg
           token: ${{ secrets.PAT }}
-          theme: gruvbox
+          theme: dracula
           max-cols: 4
           max-rows: 1
           margin-width: 40
