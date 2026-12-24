@@ -21,7 +21,7 @@ jobs:
       - name: Generate stats.svg
         run: |
           mkdir -p dist
-          curl -fsSL "https://github-readme-stats.vercel.app/api?username=${{ github.repository_owner }}&hide_title=false&hide_rank=false&show_icons=true&include_all_commits=true&theme=dark&locale=en&hide_border=true&custom_title=Status%20Report%20?!" -o dist/stats.svg
+          curl -fsSL "https://github-readme-stats.vercel.app/api?username=${{ github.repository_owner }}&show_icons=true&include_all_commits=true&theme=dark&hide_border=true&custom_title=Status%20Report%20%3F%21" -o dist/stats.svg
           if grep -q "Something went wrong" dist/stats.svg; then
             echo "Upstream returned an error SVG; keeping previous stats.svg"
             exit 1
