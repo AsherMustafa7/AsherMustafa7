@@ -25,22 +25,70 @@ jobs:
 
       - name: Generate filtered trophy.svg (most relevant trophies)
         env:
-          GITHUB_TOKEN1: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           USERNAME: ${{ github.repository_owner }}
         run: |
           git clone --depth 1 --branch feature/generate-svg https://github.com/Erik-Donath/github-profile-trophy.git trophy-gen
           cat << 'EOF' > trophy-gen/render_custom.ts
-          import { GithubApiService } from "./src/Services/GithubApiService.ts";
+          import { UserInfo } from "./src/user_info.ts";
           import { Card } from "./src/card.ts";
           import { COLORS } from "./src/theme.ts";
 
           const username = Deno.env.get("USERNAME")!;
-          const svc = new GithubApiService();
-          const userInfo = await svc.requestUserInfo(username);
-          if (!(userInfo && (userInfo as any).totalCommits !== undefined)) {
-            console.error("Failed to fetch user info.");
+          const token = Deno.env.get("GH_TOKEN")!;
+
+          const query = `
+            query($login: String!) {
+              user(login: $login) {
+                createdAt
+                followers { totalCount }
+                openIssues: issues(states: OPEN) { totalCount }
+                closedIssues: issues(states: CLOSED) { totalCount }
+                pullRequests(first: 1) { totalCount }
+                contributionsCollection {
+                  totalCommitContributions
+                  restrictedContributionsCount
+                  totalPullRequestReviewContributions
+                }
+                repositories(first: 100, ownerAffiliations: OWNER, isFork: false) {
+                  totalCount
+                  nodes {
+                    createdAt
+                    stargazers { totalCount }
+                    languages(first: 10) { nodes { name } }
+                  }
+                }
+              }
+            }
+          `;
+
+          const res = await fetch("https://api.github.com/graphql", {
+            method: "POST",
+            headers: {
+              "Authorization": `bearer ${token}`,
+              "Content-Type": "application/json",
+              "User-Agent": "github-profile-trophy-custom",
+            },
+            body: JSON.stringify({ query, variables: { login: username } }),
+          });
+
+          const json = await res.json();
+          if (!json.data?.user) {
+            console.error("GraphQL error:", JSON.stringify(json));
             Deno.exit(1);
           }
+
+          const user = json.data.user;
+          user.organizations = { totalCount: 0 };
+
+          const userInfo = UserInfo.fromCombined(user);
+          console.log("UserInfo stats:", {
+            commits: userInfo.totalCommits,
+            repos: userInfo.totalRepositories,
+            languages: userInfo.languageCount,
+            prs: userInfo.totalPullRequests,
+            durationDays: userInfo.durationDays,
+          });
 
           const card = new Card(
             ["Commits", "Repositories", "MultiLanguage", "PullRequest", "Experience"],
@@ -53,7 +101,7 @@ jobs:
             true,
             true,
           );
-          const svg = card.render(userInfo as any, (COLORS as any).dracula);
+          const svg = card.render(userInfo, (COLORS as any).dracula);
           await Deno.mkdir("../dist", { recursive: true });
           await Deno.writeTextFile("../dist/trophy.svg", svg);
           console.log("Generated dist/trophy.svg successfully.");
